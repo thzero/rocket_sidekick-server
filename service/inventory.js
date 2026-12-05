@@ -74,8 +74,8 @@ class InventoryService extends AppService {
 				return this._securityErrorResponse(correlationId, 'InventoryService', 'update');
 	
 			const inventory = fetchRespositoryResponse.results;
-			if (!inventory) {
-				const validResponse = this._checkUpdatedTimestamp(correlationId, inventoryUpdate, inventory, 'inventory');
+			if (inventory) {
+				const validResponse = this._checkUpdatedTimestamp(correlationId, inventory, inventoryUpdate, 'inventory');
 				if (this._hasFailed(validResponse))
 					return validResponse;
 			}

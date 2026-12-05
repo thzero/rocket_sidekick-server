@@ -230,8 +230,8 @@ class LaunchesService extends AppService {
 				return this._securityErrorResponse(correlationId, 'LaunchesService', 'update');
 	
 			const launch = fetchRespositoryResponse.results;
-			if (!launch) {
-				const validResponse = this._checkUpdatedTimestamp(correlationId, launchUpdate, launch, 'launch');
+			if (launch) {
+				const validResponse = this._checkUpdatedTimestamp(correlationId, launch, launchUpdate, 'launch');
 				if (this._hasFailed(validResponse))
 					return validResponse;
 			}

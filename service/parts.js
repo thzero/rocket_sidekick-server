@@ -242,7 +242,7 @@ class PartsService extends AppService {
 	
 			const part = fetchRespositoryResponse.results;
 			if (part) {
-				const validResponse = this._checkUpdatedTimestamp(correlationId, partsUpdate, part, 'part');
+				const validResponse = this._checkUpdatedTimestamp(correlationId, part, partsUpdate, 'part');
 				if (this._hasFailed(validResponse))
 					return validResponse;
 			}

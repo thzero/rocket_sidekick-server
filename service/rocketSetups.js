@@ -233,8 +233,8 @@ class RocketSetupsService extends AppService {
 				return this._securityErrorResponse(correlationId, 'RocketSetupsService', 'update');
 	
 			const rocketSetup = fetchRespositoryResponse.results;
-			if (!rocketSetup) {
-				const validResponse = this._checkUpdatedTimestamp(correlationId, rocketSetupUpdate, rocketSetup, 'rocket');
+			if (rocketSetup) {
+				const validResponse = this._checkUpdatedTimestamp(correlationId, rocketSetup, rocketSetupUpdate, 'rocket');
 				if (this._hasFailed(validResponse))
 					return validResponse;
 			}

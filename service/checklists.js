@@ -282,8 +282,8 @@ class ChecklistsService extends AppService {
 				return fetchRespositoryResponse;
 	
 			const checklist = fetchRespositoryResponse.results;
-			if (!checklist) {
-				const validResponse = this._checkUpdatedTimestamp(correlationId, checklistUpdate, checklist, 'checklist');
+			if (checklist) {
+				const validResponse = this._checkUpdatedTimestamp(correlationId, checklist, checklistUpdate, 'checklist');
 				if (this._hasFailed(validResponse))
 					return validResponse;
 			}

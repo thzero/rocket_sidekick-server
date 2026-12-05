@@ -129,8 +129,8 @@ class LocationsService extends AppService {
 			}
 	
 			const location = fetchRespositoryResponse.results;
-			if (!location) {
-				const validResponse = this._checkUpdatedTimestamp(correlationId, locationUpdate, location, 'location');
+			if (location) {
+				const validResponse = this._checkUpdatedTimestamp(correlationId, location, locationUpdate, 'location');
 				if (this._hasFailed(validResponse))
 					return validResponse;
 			}

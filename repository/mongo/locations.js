@@ -174,7 +174,7 @@ class LocationsRepository extends AppMongoRepository {
 		}
 	}
 
-	async update(correlationId, userId, location) {
+	async update(correlationId, userId, location, options) {
 		const session = await this._transactionInit(correlationId, await this._getClient(correlationId));
 		try {
 			await this._transactionStart(correlationId, session);
@@ -182,10 +182,11 @@ class LocationsRepository extends AppMongoRepository {
 			const collection = await this._getCollectionLocations(correlationId);
 			const response = this._initResponse(correlationId);
 
-			location.ownerId = userId;
 			location.sortName = location.name ? location.name.replace(' ', '') : null;
 			location.searchName = this._createEdgeNGrams(correlationId, location.name);
-			await this._update(correlationId, collection, userId, location.id, location);
+			const responseUpdate = await this._updateOwned(correlationId, collection, userId, location, this._protectFlags(options, [ 'public' ]));
+			if (this._hasFailed(responseUpdate))
+				return await this._transactionAbort(correlationId, session, 'Unable to update the location.');
 
 			const responseRetrieve = await this.retrieve(correlationId, userId, location.id);
 			if (this._hasFailed(responseRetrieve))

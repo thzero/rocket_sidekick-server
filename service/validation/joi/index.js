@@ -9,12 +9,22 @@ import GamerJoiValidationService from '@thzero/library_server_validation_joi/gam
 class JoiValidationService extends GamerJoiValidationService {
 	_any = Joi.any().allow(null);
 
+	// The same characters as the library's, without '<' and '>', so a description
+	// or notes field cannot carry HTML tags. It must be declared before the
+	// schemas below that use it. Clients render these fields as markdown.
+	_description = Joi.string()
+		.max(4000)
+		.regex(/^[!@#$%^&*()_\-+=[\]{}|\\:;"',.?/a-zA-Z0-9 \r\n]*$/);
+
+	// One alphanumeric, then any run of the wider class. This was written
+	// [A]+([B]*)*, a starred group inside a star over overlapping classes, which
+	// backtracks exponentially on a near-miss (ReDoS). The max is checked first.
 	_city = Joi.string()
 		.trim()
 		//.alphanum()
-		.regex(/^[a-zA-Z0-9]+(['"._\-a-zA-Z0-9 :;,\(\\+)@]*)*$/)
-		.min(3)
-		.max(25);
+		.max(25)
+		.regex(/^[a-zA-Z0-9]['"._\-a-zA-Z0-9 :;,(\\+)@]*$/)
+		.min(3);
 
 	_country = Joi.string()
 		.trim()
@@ -38,12 +48,13 @@ class JoiValidationService extends GamerJoiValidationService {
 		.min(1)
 		.max(10);
 
+	// See _city for why this is not [A]+([B]*)*.
 	_partsName = Joi.string()
 		.trim()
 		//.alphanum()
-		.regex(/^[a-zA-Z0-9]+(['"._\-a-zA-Z0-9 :;,\/\(\\+)@]*)*$/)
-		.min(3)
-		.max(50);
+		.max(50)
+		.regex(/^[a-zA-Z0-9]['"._\-a-zA-Z0-9 :;,/(\\+)@]*$/)
+		.min(3);
 
 	_type = Joi.string()
 		.trim()

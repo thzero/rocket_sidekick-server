@@ -267,7 +267,8 @@ class PartsRepository extends AppMongoRepository {
 						'from': 'parts',
 						'localField': 'motorCaseId',
 						'foreignField': 'id',
-						'pipeline': [
+						'let': { 'parentOwnerId': '$ownerId' },
+						'pipeline': [ this._lookupMatchOwnerOrPublic(),
 							{ '$project': { '_id': 0, 'id': 1, 'name': 1, 'manufacturer': 1, 'manufacturerId': 1 } },
 						],
 						'as': 'motorCaseTemp'
@@ -389,7 +390,7 @@ class PartsRepository extends AppMongoRepository {
 		}
 	}
 
-	async update(correlationId, userId, part) {
+	async update(correlationId, userId, part, options) {
 		const session = await this._transactionInit(correlationId, await this._getClient(correlationId));
 		try {
 			await this._transactionStart(correlationId, session);
@@ -397,9 +398,10 @@ class PartsRepository extends AppMongoRepository {
 			const collection = await this._getCollectionParts(correlationId);
 			const response = this._initResponse(correlationId);
 
-			part.ownerId = userId;
 			part.searchName = this._createEdgeNGrams(correlationId, part.name);
-			await this._update(correlationId, collection, userId, part.id, part);
+			const responseUpdate = await this._updateOwned(correlationId, collection, userId, part, this._protectFlags(options, [ 'public' ]));
+			if (this._hasFailed(responseUpdate))
+				return await this._transactionAbort(correlationId, session, 'Unable to update the part.');
 			response.results = part;
 
 			await this._transactionCommit(correlationId, session);

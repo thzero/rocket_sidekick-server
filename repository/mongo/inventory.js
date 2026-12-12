@@ -75,7 +75,8 @@ class InventoryRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'items',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ 
 							'$project': { 
 								'_id': 0,
@@ -194,7 +195,7 @@ class InventoryRepository extends AppMongoRepository {
 		}
 	}
 
-	async update(correlationId, userId, inventory) {
+	async update(correlationId, userId, inventory, options) {
 		const session = await this._transactionInit(correlationId, await this._getClient(correlationId));
 		try {
 			await this._transactionStart(correlationId, session);
@@ -202,8 +203,9 @@ class InventoryRepository extends AppMongoRepository {
 			const collection = await this._getCollectionInventory(correlationId);
 			const response = this._initResponse(correlationId);
 
-			inventory.ownerId = userId;
-			await this._update(correlationId, collection, userId, inventory.id, inventory);
+			const responseUpdate = await this._updateOwned(correlationId, collection, userId, inventory, options);
+			if (this._hasFailed(responseUpdate))
+				return await this._transactionAbort(correlationId, session, 'Unable to update the inventory.');
 
 			const responseRetrieve = await this.retrieve(correlationId, userId, inventory.id);
 			if (this._hasFailed(responseRetrieve))

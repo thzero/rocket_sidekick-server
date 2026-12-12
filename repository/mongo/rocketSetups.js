@@ -141,7 +141,8 @@ class RocketSetupsRepository extends AppMongoRepository {
 					from: 'rockets',
 					localField: 'rocketId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -225,9 +226,14 @@ class RocketSetupsRepository extends AppMongoRepository {
 			if (partIds.length === 0)
 				return this._successResponse(results, correlationId);
 
+			// Only parts owned by the same user, or public ones; the ids come from the
+			// user's own document and could name someone else's private part.
 			const queryB = [ { 
 					$match: {
-						$or: partIds
+						$and: [
+							{ $or: partIds },
+							this._matchOwnerOrPublic(results.ownerId)
+						]
 					}
 				}
 			];
@@ -429,7 +435,8 @@ class RocketSetupsRepository extends AppMongoRepository {
 					from: 'rockets',
 					localField: 'rocketId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -501,7 +508,8 @@ class RocketSetupsRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'motors',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ '$project': { '_id': 0, 'motorId': 1, 'designation': 1, 'manufacturer': 1, 'manufacturerAbbrev': 1 } },
 					],
 					'as': 'motors'
@@ -512,7 +520,8 @@ class RocketSetupsRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'motorCases',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ '$project': { '_id': 0, 'id': 1, 'name': 1, 'manufacturer': 1 } },
 					],
 					'as': 'motorCases'
@@ -591,7 +600,7 @@ class RocketSetupsRepository extends AppMongoRepository {
 	// 	return output;
 	// }
 
-	async update(correlationId, userId, rocketSetup) {
+	async update(correlationId, userId, rocketSetup, options) {
 		const session = await this._transactionInit(correlationId, await this._getClient(correlationId));
 		try {
 			await this._transactionStart(correlationId, session);
@@ -599,10 +608,11 @@ class RocketSetupsRepository extends AppMongoRepository {
 			const collection = await this._getCollectionRocketSetups(correlationId);
 			const response = this._initResponse(correlationId);
 
-			rocketSetup.ownerId = userId;
 			rocketSetup.sortName = rocketSetup.name ? rocketSetup.name.replace(' ', '') : null;
 			rocketSetup.searchName = this._createEdgeNGrams(correlationId, rocketSetup.name);
-			await this._update(correlationId, collection, userId, rocketSetup.id, rocketSetup);
+			const responseUpdate = await this._updateOwned(correlationId, collection, userId, rocketSetup, options);
+			if (this._hasFailed(responseUpdate))
+				return await this._transactionAbort(correlationId, session, 'Unable to update the rocket setup.');
 			// response.results = rocketSetup;
 
 			const responseRetrieve = await this.retrieve(correlationId, userId, rocketSetup.id);

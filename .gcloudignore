@@ -1,10 +1,16 @@
+# Everything listed here is not uploaded by gcloud builds submit or
+# gcloud run deploy --source.
+.git
 .gitignore
+.vscode
 firebase-debug.log
 node_modules
 notes.txt
-security.bat
-*/config/development.json
+*.bat
+*.sh
 
-!config/production.json
-!config/productionManual.json
-!config/serviceAccountKey.json
+# Local secrets. Production config comes from environment variables
+# (config/custom-environment-variables.json), never from these files.
+config/development.json
+config/productionManual.json
+config/serviceAccountKey.json

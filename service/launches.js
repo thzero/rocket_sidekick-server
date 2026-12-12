@@ -226,7 +226,7 @@ class LaunchesService extends AppService {
 				return fetchRespositoryResponse;
 
 			// SECURITY: Check is the owner
-			if (!this._isOwner(correlationId, user, fetchRespositoryResponse.results))
+			if (fetchRespositoryResponse.results && !this._isOwner(correlationId, user, fetchRespositoryResponse.results))
 				return this._securityErrorResponse(correlationId, 'LaunchesService', 'update');
 	
 			const launch = fetchRespositoryResponse.results;
@@ -236,7 +236,9 @@ class LaunchesService extends AppService {
 					return validResponse;
 			}
 			
-			return await this._repositoryLaunches.update(correlationId, user.id, launchUpdate);
+			// Only admins may promote a launch to the front page gallery.
+			const options = { privileged: await this._hasPermission(correlationId, user, 'admin') };
+			return await this._repositoryLaunches.update(correlationId, user.id, launchUpdate, options);
 		}
 		catch (err) {
 			return this._error('LaunchesService', 'update', null, err, null, null, correlationId);

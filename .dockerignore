@@ -1,6 +1,19 @@
+# Everything listed here stays out of the image that COPY . . builds.
+.git
 .gitignore
+.gcloudignore
+.vscode
 Dockerfile
+.dockerignore
+cloudbuild.yaml
 firebase-debug.log
 node_modules
-security.bat
-*/config/development.json
+notes.txt
+*.bat
+*.sh
+
+# Local secrets. Production config comes from environment variables
+# (config/custom-environment-variables.json), never from these files.
+config/development.json
+config/productionManual.json
+config/serviceAccountKey.json

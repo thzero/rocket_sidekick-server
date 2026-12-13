@@ -45,12 +45,12 @@ class SyncRepository extends AppMongoRepository {
 		
 				if (!item.createdTimestamp)
 					item.createdTimestamp = LibraryMomentUtility.getTimestamp();
-				if (!String.isNullOrEmpty(item.createdUserId))
+				if (String.isNullOrEmpty(item.createdUserId))
 					item.createdUserId = this._ownerId;
 					
 				response = await this._update(correlationId, collection, this._ownerId, item.id, item);
 				if (this._hasFailed(response))
-					return this._transactionAbort(correlationId, correlationId, session, 'Unable to update the country.');
+					return await this._transactionAbort(correlationId, session, 'Unable to update the country.');
 
 				countries.push(item);
 			}
@@ -60,7 +60,7 @@ class SyncRepository extends AppMongoRepository {
 			let diff = countriesCurrentIds.filter(x => !countriesIds.includes(x));
 			if (diff.length > 0) {
 				for (const id of diff) {
-					country = countriesCurrent.find(l => l.id);
+					country = countriesCurrent.find(l => l.id === id);
 					country.deleted = true;
 					country.deletedUserId = this._ownerId;
 					country.deletedTimestamp = LibraryMomentUtility.getTimestamp();
@@ -96,20 +96,25 @@ class SyncRepository extends AppMongoRepository {
 		return await this._searchBySyncTimestamp(correlationId, userId, lastSyncTimestamp, await this._getCollectionRockets(correlationId));
 	}
 
-	async update(correlationId, collectionName, userId, objects) {
-		const collection = await this._getCollectionByName(correlationId, collectionName);
+	// The argument order matches SyncService._syncUpdates.
+	async update(correlationId, userId, collectionName, objects) {
+		const target = SyncRepository.Collections[String(collectionName ?? '').toLowerCase()];
+		if (!target)
+			return this._error('SyncRepository', 'update', `Collection '${collectionName}' cannot be synced.`, null, null, null, correlationId);
+
+		const collection = await this[target.getter](correlationId);
 		if (!collection)
 			return this._error('SyncRepository', 'update', `Can't find collection ${collectionName}'.`, null, null, null, correlationId);
-		return await this._updateFrom(correlationId, userId, objects, collection);
+		return await this._updateFrom(correlationId, userId, objects, collection, target.protectedFlags);
 	}
 
 	async updateChecklists(correlationId, userId, objects) {
-		return await this._updateFrom(correlationId, userId, objects, await this._getCollectionChecklists(correlationId));
+		return await this.update(correlationId, userId, 'checklists', objects);
 	}
 
 	// eslint-disable-next-line
 	async updateRockets(correlationId, userId, objects) {
-		return await this._updateFrom(correlationId, userId, objects, await this._getCollectionRockets(correlationId));
+		return await this.update(correlationId, userId, 'rockets', objects);
 	}
 
 	async _searchBySyncTimestamp(correlationId, userId, lastSyncTimestamp, collection) {
@@ -122,11 +127,10 @@ class SyncRepository extends AppMongoRepository {
 						$gt: lastSyncTimestamp
 					}
 				},
-				{ 'id': userId }
+				{ 'ownerId': userId }
 			]
 		};
 
-		const queryF = defaultFilter;
 		const queryA = [
 			{
 				$match: defaultFilter
@@ -139,36 +143,39 @@ class SyncRepository extends AppMongoRepository {
 			$project: { '_id': 0 }
 		});
 
-		// response.results = await this._aggregateExtract(correlationId, await this._count(correlationId, collection, queryF), await this._aggregate(correlationId, collection, queryA), this._initResponseExtract(correlationId));
+		// response.results = await this._aggregateExtract(correlationId, await this._count(correlationId, collection, defaultFilter), await this._aggregate(correlationId, collection, queryA), this._initResponseExtract(correlationId));
 		response.results = await this._aggregateExtract2(correlationId, collection, queryA, queryA, this._initResponseExtract(correlationId));
 		return response;
 	}
 
 	// eslint-disable-next-line
-	async _updateFrom(correlationId, userId, objects, collection) {
+	// Each object is written owner-scoped: a new identifier is inserted for userId,
+	// one the user owns is replaced, and one owned by someone else is refused.
+	// protectedFlags (e.g. 'promoted') keep their stored values; see _updateOwned.
+	async _updateFrom(correlationId, userId, objects, collection, protectedFlags) {
 		const client = await this._getClient(correlationId);
 		const session = await this._transactionInit(correlationId, client);
 		try {
 			let output = [];
-			if (!objects && (objects && objects.length === 0))
+			if (!Array.isArray(objects) || (objects.length === 0))
 				return this._successResponse(output, correlationId);
-			
+
+			for (const item of objects) {
+				if (!LibraryCommonUtility.isObject(item) || !SyncRepository.IdentifierPattern.test(String(item.identifier ?? '')))
+					return this._error('SyncRepository', '_updateFrom', 'Invalid object identifier.', null, null, null, correlationId);
+			}
+
 			await this._transactionStart(correlationId, session);
 
+			const options = { protectedFlags: protectedFlags ?? [] };
 			let response;
 			for (const item of objects) {
-				// delete item.id;
 				item.id = item.identifier;
-				if (!item.createdTimestamp)
-					item.createdTimestamp = LibraryMomentUtility.getTimestamp();
-				if (!String.isNullOrEmpty(item.createdUserId))
-					item.createdUserId = userId;
-					
 				item.syncTimestamp = LibraryMomentUtility.getTimestamp();
 
-				response = await this._update(correlationId, collection, userId, item.id, item); //, 'identifier');
+				response = await this._updateOwned(correlationId, collection, userId, item, options);
 				if (this._hasFailed(response))
-					return this._transactionAbort(correlationId, correlationId, session, 'Unable to update the value');
+					return await this._transactionAbort(correlationId, session, 'Unable to update the value');
 
 				output.push(response.results);
 			}
@@ -183,6 +190,16 @@ class SyncRepository extends AppMongoRepository {
 			await this._transactionEnd(correlationId, session);
 		}
 	}
+
+	// The collections a user may sync, and the flags only an admin may set on them.
+	// Anything else, including a collection name the client makes up, is refused.
+	static Collections = {
+		checklists: { getter: '_getCollectionChecklists', protectedFlags: [ 'isDefault' ] },
+		launches: { getter: '_getCollectionLaunches', protectedFlags: [ 'promoted' ] },
+		rockets: { getter: '_getCollectionRockets', protectedFlags: [ 'promoted' ] }
+	};
+
+	static IdentifierPattern = /^[A-Za-z0-9_-]{1,64}$/;
 }
 
 export default SyncRepository;

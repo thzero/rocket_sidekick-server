@@ -153,7 +153,8 @@ class LaunchesRepository extends AppMongoRepository {
 					from: 'locations',
 					localField: 'locationId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -172,7 +173,8 @@ class LaunchesRepository extends AppMongoRepository {
 					from: 'rockets',
 					localField: 'rocketId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -195,7 +197,8 @@ class LaunchesRepository extends AppMongoRepository {
 					from: 'rocketSetups',
 					localField: 'rocketSetupId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -277,7 +280,8 @@ class LaunchesRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'rocketSetup.motors',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ '$project': { '_id': 0, 'motorId': 1, 'designation': 1, 'manufacturer': 1, 'manufacturerAbbrev': 1 } },
 					],
 					'as': 'rocketSetup.motors'
@@ -288,7 +292,8 @@ class LaunchesRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'rocketSetup.motorCases',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ '$project': { '_id': 0, 'id': 1, 'name': 1, 'manufacturer': 1 } },
 					],
 					'as': 'rocketSetup.motorCases'
@@ -335,7 +340,8 @@ class LaunchesRepository extends AppMongoRepository {
 					from: 'locations',
 					localField: 'locationId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -354,7 +360,8 @@ class LaunchesRepository extends AppMongoRepository {
 					from: 'rockets',
 					localField: 'rocketId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -362,7 +369,9 @@ class LaunchesRepository extends AppMongoRepository {
 								'name': 1,
 								'rocketTypes': 1,
 								'stages': 1
-							},
+							}
+						},
+						{
 							$project: {
 								'stages.chuteProtectors': 0,
 								'stages.chuteReleases': 0,
@@ -382,7 +391,8 @@ class LaunchesRepository extends AppMongoRepository {
 					from: 'locations',
 					localField: 'locationId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -456,7 +466,8 @@ class LaunchesRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'rocketSetup.motors',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ '$project': { '_id': 0, 'motorId': 1, 'designation': 1, 'manufacturer': 1, 'manufacturerAbbrev': 1 } },
 					],
 					'as': 'rocketSetup.motors'
@@ -467,7 +478,8 @@ class LaunchesRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'rocketSetup.motorCases',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ '$project': { '_id': 0, 'id': 1, 'name': 1, 'manufacturer': 1 } },
 					],
 					'as': 'rocketSetup.motorCases'
@@ -602,7 +614,8 @@ class LaunchesRepository extends AppMongoRepository {
 					from: 'locations',
 					localField: 'locationId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -622,7 +635,8 @@ class LaunchesRepository extends AppMongoRepository {
 					from: 'rockets',
 					localField: 'rocketId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -630,7 +644,9 @@ class LaunchesRepository extends AppMongoRepository {
 								'name': 1,
 								'rocketTypes': 1,
 								'stages': 1
-							},
+							}
+						},
+						{
 							$project: {
 								'stages.chuteProtectors': 0,
 								'stages.chuteReleases': 0,
@@ -650,7 +666,8 @@ class LaunchesRepository extends AppMongoRepository {
 					from: 'rocketSetups',
 					localField: 'rocketSetupId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -661,7 +678,9 @@ class LaunchesRepository extends AppMongoRepository {
 								// 'stages.index': 1,
 								// 'stages.motors': 1,
 								// 'stages.name': 1
-							},
+							}
+						},
+						{
 							$project: {
 								'stages.chuteProtectors': 0,
 								'stages.chuteReleases': 0,
@@ -736,7 +755,8 @@ class LaunchesRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'rocketSetup.motors',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ '$project': { '_id': 0, 'motorId': 1, 'designation': 1, 'manufacturer': 1, 'manufacturerAbbrev': 1 } },
 					],
 					'as': 'rocketSetup.motors'
@@ -747,7 +767,8 @@ class LaunchesRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'rocketSetup.motorCases',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ '$project': { '_id': 0, 'id': 1, 'name': 1, 'manufacturer': 1 } },
 					],
 					'as': 'rocketSetup.motorCases'
@@ -828,7 +849,8 @@ class LaunchesRepository extends AppMongoRepository {
 					from: 'locations',
 					localField: 'locationId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -850,7 +872,8 @@ class LaunchesRepository extends AppMongoRepository {
 					from: 'rockets',
 					localField: 'rocketId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -860,7 +883,9 @@ class LaunchesRepository extends AppMongoRepository {
 								'searchName': 1,
 								'sortName': 1,
 								'stages': 1
-							},
+							}
+						},
+						{
 							$project: {
 								'stages.chuteProtectors': 0,
 								'stages.chuteReleases': 0,
@@ -880,7 +905,8 @@ class LaunchesRepository extends AppMongoRepository {
 					from: 'rocketSetups',
 					localField: 'rocketSetupId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -891,7 +917,9 @@ class LaunchesRepository extends AppMongoRepository {
 								// 'stages.index': 1,
 								// 'stages.motors': 1,
 								// 'stages.name': 1
-							},
+							}
+						},
+						{
 							$project: {
 								'stages.chuteProtectors': 0,
 								'stages.chuteReleases': 0,
@@ -966,7 +994,8 @@ class LaunchesRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'rocketSetup.motors',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ '$project': { '_id': 0, 'motorId': 1, 'designation': 1, 'manufacturer': 1, 'manufacturerAbbrev': 1 } },
 					],
 					'as': 'rocketSetup.motors'
@@ -977,7 +1006,8 @@ class LaunchesRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'rocketSetup.motorCases',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ '$project': { '_id': 0, 'id': 1, 'name': 1, 'manufacturer': 1 } },
 					],
 					'as': 'rocketSetup.motorCases'
@@ -1025,7 +1055,7 @@ class LaunchesRepository extends AppMongoRepository {
 		}
 	}
 
-	async update(correlationId, userId, launch) {
+	async update(correlationId, userId, launch, options) {
 		const session = await this._transactionInit(correlationId, await this._getClient(correlationId));
 		try {
 			await this._transactionStart(correlationId, session);
@@ -1033,10 +1063,11 @@ class LaunchesRepository extends AppMongoRepository {
 			const collection = await this._getCollectionLaunches(correlationId);
 			const response = this._initResponse(correlationId);
 
-			launch.ownerId = userId;
 			launch.sortName = launch.name ? launch.name.replace(' ', '') : null;
 			launch.searchName = this._createEdgeNGrams(correlationId, launch.name);
-			await this._update(correlationId, collection, userId, launch.id, launch);
+			const responseUpdate = await this._updateOwned(correlationId, collection, userId, launch, this._protectFlags(options, [ 'promoted' ]));
+			if (this._hasFailed(responseUpdate))
+				return await this._transactionAbort(correlationId, session, 'Unable to update the launch.');
 
 			const responseRetrieve = await this.retrieve(correlationId, userId, launch.id);
 			if (this._hasFailed(responseRetrieve))

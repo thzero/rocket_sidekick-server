@@ -165,7 +165,8 @@ class ChecklistsRepository extends AppMongoRepository {
 					from: 'locations',
 					localField: 'locationId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -184,7 +185,8 @@ class ChecklistsRepository extends AppMongoRepository {
 					from: 'rockets',
 					localField: 'rocketId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -207,7 +209,8 @@ class ChecklistsRepository extends AppMongoRepository {
 					from: 'rocketSetups',
 					localField: 'rocketSetupId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -284,7 +287,8 @@ class ChecklistsRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'rocketSetup.motors',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ '$project': { '_id': 0, 'motorId': 1, 'designation': 1, 'manufacturer': 1, 'manufacturerAbbrev': 1 } },
 					],
 					'as': 'rocketSetup.motors'
@@ -295,7 +299,8 @@ class ChecklistsRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'rocketSetup.motorCases',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ '$project': { '_id': 0, 'id': 1, 'name': 1, 'manufacturer': 1 } },
 					],
 					'as': 'rocketSetup.motorCases'
@@ -440,7 +445,8 @@ class ChecklistsRepository extends AppMongoRepository {
 					from: 'locations',
 					localField: 'locationId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -459,7 +465,8 @@ class ChecklistsRepository extends AppMongoRepository {
 					from: 'rockets',
 					localField: 'rocketId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -478,7 +485,8 @@ class ChecklistsRepository extends AppMongoRepository {
 					from: 'rocketSetups',
 					localField: 'rocketSetupId',
 					foreignField: 'id',  
-					pipeline: [ {
+					let: { parentOwnerId: '$ownerId' },
+					pipeline: [ this._lookupMatchOwnerOrPublic(), {
 							$project: {
 								'_id': 0,
 								'id': 1,
@@ -555,7 +563,8 @@ class ChecklistsRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'rocketSetup.motors',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ '$project': { '_id': 0, 'motorId': 1, 'designation': 1, 'manufacturer': 1, 'manufacturerAbbrev': 1 } },
 					],
 					'as': 'rocketSetup.motors'
@@ -566,7 +575,8 @@ class ChecklistsRepository extends AppMongoRepository {
 					'from': 'parts',
 					'localField': 'rocketSetup.motorCases',
 					'foreignField': 'id',
-					'pipeline': [
+					'let': { 'parentOwnerId': '$ownerId' },
+					'pipeline': [ this._lookupMatchOwnerOrPublic(),
 						{ '$project': { '_id': 0, 'id': 1, 'name': 1, 'manufacturer': 1 } },
 					],
 					'as': 'rocketSetup.motorCases'
@@ -615,7 +625,7 @@ class ChecklistsRepository extends AppMongoRepository {
 		}
 	}
 
-	async update(correlationId, userId, checklist) {
+	async update(correlationId, userId, checklist, options) {
 		const client = await this._getClient(correlationId);
 		const session = await this._transactionInit(correlationId, client);
 		try {
@@ -624,10 +634,11 @@ class ChecklistsRepository extends AppMongoRepository {
 			const collection = await this._getCollectionChecklists(correlationId);
 			const response = this._initResponse(correlationId);
 
-			checklist.ownerId = userId;
 			checklist.sortName = checklist.name ? checklist.name.replace(' ', '') : null;
 			checklist.searchName = this._createEdgeNGrams(correlationId, checklist.name);
-			await this._update(correlationId, collection, userId, checklist.id, checklist);
+			const responseUpdate = await this._updateOwned(correlationId, collection, userId, checklist, this._protectFlags(options, [ 'isDefault' ]));
+			if (this._hasFailed(responseUpdate))
+				return await this._transactionAbort(correlationId, session, 'Unable to update the checklist.');
 			response.results = checklist;
 
 			await this._transactionCommit(correlationId, session);

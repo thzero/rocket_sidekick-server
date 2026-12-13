@@ -1,5 +1,7 @@
 # https://hub.docker.com/_/node
-FROM node:22
+FROM node:lts-slim
+
+ENV NODE_ENV=production
 
 # Create and change to the app directory.
 WORKDIR /usr/src/app
@@ -9,17 +11,19 @@ WORKDIR /usr/src/app
 # Copying this separately prevents re-running npm install on every code change.
 COPY package*.json ./
 
-# Install production dependencies.
-RUN npm install --only=production
+# Install exactly what package-lock.json lists, without dev dependencies.
+RUN npm ci --omit=dev && npm cache clean --force
 
-# Copy local code to the container image.
+# Copy local code to the container image. Files stay owned by root, so the app
+# below cannot modify its own code.
 COPY . .
 
 # Service must listen to $PORT environment variable.
 # This default value facilitates local development.
-ENV PORT 8080
+ENV PORT=8080
 
-ENV NODE_ENV=production
+# Run as the image's unprivileged user rather than root.
+USER node
 
 # Run the web service on container startup.
 CMD [ "npm", "start" ]

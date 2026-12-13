@@ -37,21 +37,18 @@ class PartsService extends AppService {
 			if (this._hasFailed(validationResponse))
 				return validationResponse;
 
-			const responseLookup = await this._repositoryParts.retrieveSecurity(correlationId, user.id, id);
+			const responseLookup = await this._repositoryParts.retrieveSecurity(correlationId, user.id, params.id);
 			if (this._hasFailed(responseLookup))
 				return responseLookup;
 
-			if (this._isPublic(correlationId, user, responseLookup.results)) {
-				// TODO: SECURITY: Check for admin if its a public
-			}
-			else {
-				// SECURITY: Check is the owner
+			// SECURITY: Anyone may copy a public part; otherwise check is the owner
+			if (!this._isPublic(correlationId, user, responseLookup.results)) {
 				if (!this._isOwner(correlationId, user, responseLookup.results))
 					return this._securityErrorResponse(correlationId, 'PartsService', 'copy');
 			}
-	
+
 			const response = await this._repositoryParts.retrieve(correlationId, user.id, params.id);
-			if (this._hasFailed(validationResponse))
+			if (this._hasFailed(response))
 				return response;
 	
 			const results = response.results;
@@ -86,12 +83,9 @@ class PartsService extends AppService {
 			if (this._hasFailed(responseLookup))
 				return responseLookup;
 
-			if (this._isPublic(correlationId, user, responseLookup.results)) {
-				// TODO: SECURITY: Check for admin if its a public
-			}
-			else {
-				// SECURITY: Check is the owner
-				if (!this._isOwner(correlationId, user, responseLookup.results))
+			// SECURITY: Check is the owner, or an admin for a public part
+			if (!this._isOwner(correlationId, user, responseLookup.results)) {
+				if (!this._isPublic(correlationId, user, responseLookup.results) || !(await this._hasPermission(correlationId, user, 'parts:public:delete')))
 					return this._securityErrorResponse(correlationId, 'PartsService', 'delete');
 			}
 	
@@ -227,15 +221,19 @@ class PartsService extends AppService {
 			if (this._hasFailed(responseLookup))
 				return responseLookup;
 
-			if (this._isPublic(correlationId, user, responseLookup.results)) {
-				// TODO: SECURITY: Check for admin if its a public
-			}
-			else {
-				// SECURITY: Check is the owner
-				if (!this._isOwner(correlationId, user, responseLookup.results))
+			// SECURITY: A new part, the owner, or an admin for a public part.
+			// The repository write refuses an id that belongs to someone else.
+			// Only those who may edit public parts may set public, which puts a part in
+			// the shared catalog every user searches.
+			const privileged = await this._hasPermission(correlationId, user, 'parts:public:edit');
+			const options = { privileged: privileged };
+			const existing = responseLookup.results;
+			if (existing && !this._isOwner(correlationId, user, existing)) {
+				if (!this._isPublic(correlationId, user, existing) || !privileged)
 					return this._securityErrorResponse(correlationId, 'PartsService', 'update');
+				options.allowOtherOwner = true;
 			}
-	
+
 			const fetchRespositoryResponse = await this._repositoryParts.retrieve(correlationId, user.id, partsUpdate.id);
 			if (this._hasFailed(fetchRespositoryResponse))
 				return fetchRespositoryResponse;
@@ -249,7 +247,7 @@ class PartsService extends AppService {
 
 			ConvertUtility.convertMeasurementsForComparisonPart(correlationId, partsUpdate);
 			
-			return await this._repositoryParts.update(correlationId, user.id, partsUpdate);
+			return await this._repositoryParts.update(correlationId, user.id, partsUpdate, options);
 		}
 		catch (err) {
 			return this._error('PartsService', 'update', null, err, null, null, correlationId);

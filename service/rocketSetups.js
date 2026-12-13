@@ -229,7 +229,7 @@ class RocketSetupsService extends AppService {
 				return fetchRespositoryResponse;
 
 			// SECURITY: Check is the owner
-			if (!this._isOwner(correlationId, user, fetchRespositoryResponse.results))
+			if (fetchRespositoryResponse.results && !this._isOwner(correlationId, user, fetchRespositoryResponse.results))
 				return this._securityErrorResponse(correlationId, 'RocketSetupsService', 'update');
 	
 			const rocketSetup = fetchRespositoryResponse.results;

@@ -230,7 +230,7 @@ class RocketsService extends AppService {
 				return fetchRespositoryResponse;
 
 			// SECURITY: Check is the owner
-			if (!this._isOwner(correlationId, user, fetchRespositoryResponse.results))
+			if (fetchRespositoryResponse.results && !this._isOwner(correlationId, user, fetchRespositoryResponse.results))
 				return this._securityErrorResponse(correlationId, 'RocketsService', 'update');
 	
 			const rocket = fetchRespositoryResponse.results;
@@ -243,7 +243,9 @@ class RocketsService extends AppService {
 			for (const stage of rocketUpdate.stages)
 				ConvertUtility.convertMeasurementsForComparisonPart(correlationId, stage);
 			
-			return await this._repositoryRockets.update(correlationId, user.id, rocketUpdate);
+			// Only admins may promote a rocket to the front page gallery.
+			const options = { privileged: await this._hasPermission(correlationId, user, 'admin') };
+			return await this._repositoryRockets.update(correlationId, user.id, rocketUpdate, options);
 		}
 		catch (err) {
 			return this._error('RocketsService', 'update', null, err, null, null, correlationId);

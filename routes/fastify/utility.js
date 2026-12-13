@@ -46,6 +46,16 @@ class AppUtilityRoute extends UtilityRoute {
 			}
 		);
 		router.post(this._join('/country/sync'),
+			{
+				// Maintenance: rewrites whole collections, so admins only.
+				preHandler: router.auth([
+					router.authenticationDefault,
+					router.authorizationDefault
+				], 
+				{ 
+					roles: [ 'admin' ]
+				}),
+			},
 			// eslint-disable-next-line
 			async (request, reply) => {
 				const response = (await router[AppConstants.InjectorKeys.SERVICE_COUNTRIES].sync(request.correlationId, request.body)).check(request);

@@ -34,12 +34,9 @@ class LocationsService extends AppService {
 			if (this._hasFailed(responseLookup))
 				return responseLookup;
 
-			if (this._isPublic(correlationId, user, responseLookup.results)) {
-				// TODO: SECURITY: Check for admin if its a public
-			}
-			else {
-				// SECURITY: Check is the owner
-				if (!this._isOwner(correlationId, user, responseLookup.results))
+			// SECURITY: Check is the owner, or an admin for a public location
+			if (!this._isOwner(correlationId, user, responseLookup.results)) {
+				if (!this._isPublic(correlationId, user, responseLookup.results) || !(await this._hasPermission(correlationId, user, 'locations:public:delete')))
 					return this._securityErrorResponse(correlationId, 'LocationsService', 'delete');
 			}
 
@@ -119,13 +116,17 @@ class LocationsService extends AppService {
 			if (this._hasFailed(responseLookup))
 				return responseLookup;
 
-			if (this._isPublic(correlationId, user, responseLookup.results)) {
-				// TODO: SECURITY: Check for admin if its a public
-			}
-			else {
-				// SECURITY: Check is the owner
-				if (!this._isOwner(correlationId, user, responseLookup.results))
+			// SECURITY: A new location, the owner, or an admin for a public location.
+			// The repository write refuses an id that belongs to someone else.
+			// Only those who may edit public locations may set public, which shares a
+			// location with every user.
+			const privileged = await this._hasPermission(correlationId, user, 'locations:public:edit');
+			const options = { privileged: privileged };
+			const existing = responseLookup.results;
+			if (existing && !this._isOwner(correlationId, user, existing)) {
+				if (!this._isPublic(correlationId, user, existing) || !privileged)
 					return this._securityErrorResponse(correlationId, 'LocationsService', 'update');
+				options.allowOtherOwner = true;
 			}
 	
 			const location = fetchRespositoryResponse.results;
@@ -135,7 +136,7 @@ class LocationsService extends AppService {
 					return validResponse;
 			}
 			
-			return await this._repositoryLocations.update(correlationId, user.id, locationUpdate);
+			return await this._repositoryLocations.update(correlationId, user.id, locationUpdate, options);
 		}
 		catch (err) {
 			return this._error('LocationsService', 'update', null, err, null, null, correlationId);

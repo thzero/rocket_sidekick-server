@@ -82,15 +82,10 @@ class ChecklistsService extends AppService {
 			if (this._hasFailed(responseLookup))
 				return responseLookup;
 
-			if (this._isDefault(correlationId, user, responseLookup.results)) {
-				// TODO: SECURITY: Check for admin if its a public
-			}
-			else {
-				// SECURITY: Check is the owner
-				if (!this._isOwner(correlationId, user, responseLookup.results))
-					return this._securityErrorResponse(correlationId, 'ChecklistsService', 'delete');
-			}
-	
+			// SECURITY: Check is the owner; default checklists can only be deleted by their owner
+			if (!this._isOwner(correlationId, user, responseLookup.results))
+				return this._securityErrorResponse(correlationId, 'ChecklistsService', 'delete');
+
 			return await this._repositoryChecklists.delete(correlationId, user.id, id);
 		}
 		catch (err) {
@@ -239,10 +234,26 @@ class ChecklistsService extends AppService {
 			}
 	
 			const response = await this._repositoryChecklists.retrieve(correlationId, user.id, id);
-			if (this._hasFailed(validationResponse))
+			if (this._hasFailed(response))
 				return response;
-	
+
 			const results = response.results;
+			if (!results)
+				return this._securityErrorResponse(correlationId, 'ChecklistsService', 'start');
+
+			// Starting someone else's default or public checklist starts a copy of it,
+			// so the shared template itself is never changed.
+			if (!this._isOwner(correlationId, user, results)) {
+				results.id = LibraryCommonUtility.generateId();
+				delete results.createdTimestamp;
+				delete results.createdUserId;
+				delete results.updatedTimestamp;
+				delete results.updatedUserId;
+				results.isDefault = false;
+				results.public = false;
+				this._clearChecklist(correlationId, results);
+			}
+
 			results.startTimestamp = LibraryMomentUtility.getTimestamp();
 			results.startUserId = user.id;
 			results.statusId = AppSharedConstants.Checklists.ChecklistStatus.inProgress;
@@ -268,14 +279,10 @@ class ChecklistsService extends AppService {
 			if (this._hasFailed(responseLookup))
 				return responseLookup;
 
-			if (this._isDefault(correlationId, user, responseLookup.results)) {
-				// TODO: SECURITY: Check for admin if its a public
-			}
-			else {
-				// SECURITY: Check is the owner
-				if (!this._isOwner(correlationId, user, responseLookup.results))
-					return this._securityErrorResponse(correlationId, 'ChecklistsService', 'update');
-			}
+			// SECURITY: A new checklist or the owner; default checklists can only be changed by their owner.
+			// The repository write refuses an id that belongs to someone else.
+			if (responseLookup.results && !this._isOwner(correlationId, user, responseLookup.results))
+				return this._securityErrorResponse(correlationId, 'ChecklistsService', 'update');
 	
 			const fetchRespositoryResponse = await this._repositoryChecklists.retrieve(correlationId, user.id, checklistUpdate.id);
 			if (this._hasFailed(fetchRespositoryResponse))
@@ -299,7 +306,9 @@ class ChecklistsService extends AppService {
 				}
 			}
 			
-			const responseUpdate = await this._repositoryChecklists.update(correlationId, user.id, checklistUpdate);
+			// Only admins may make a checklist a default one, shown to every user.
+			const options = { privileged: await this._hasPermission(correlationId, user, 'admin') };
+			const responseUpdate = await this._repositoryChecklists.update(correlationId, user.id, checklistUpdate, options);
 			if (this._hasFailed(responseUpdate))
 				return responseUpdate;
 

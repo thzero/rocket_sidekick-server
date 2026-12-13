@@ -32,7 +32,6 @@ class MotorsRepository extends AppMongoRepository {
 				]
 			};
 	
-			const queryF = defaultFilter;
 			const queryA = [ {
 					$match: defaultFilter
 				}
@@ -51,7 +50,7 @@ class MotorsRepository extends AppMongoRepository {
 			});
 	
 			const collection = await this._getCollectionParts(correlationId);
-			// const results = await this._aggregateExtract(correlationId, await this._count(correlationId, collection, queryF), await this._aggregate(correlationId, collection, queryA), this._initResponseExtract(correlationId));
+			// const results = await this._aggregateExtract(correlationId, await this._count(correlationId, collection, defaultFilter), await this._aggregate(correlationId, collection, queryA), this._initResponseExtract(correlationId));
 			const results = await this._aggregateExtract2(correlationId, collection, queryA, queryA, this._initResponseExtract(correlationId));
 			return this._successResponse(results, correlationId);
 		}
@@ -75,7 +74,6 @@ class MotorsRepository extends AppMongoRepository {
 				]
 			};
 	
-			const queryF = defaultFilter;
 			const queryA = [ {
 					$match: defaultFilter
 				}
@@ -93,7 +91,7 @@ class MotorsRepository extends AppMongoRepository {
 			});
 	
 			const collection = await this._getCollectionParts(correlationId);
-			// const results = await this._aggregateExtract(correlationId, await this._count(correlationId, collection, queryF), await this._aggregate(correlationId, collection, queryA), this._initResponseExtract(correlationId));
+			// const results = await this._aggregateExtract(correlationId, await this._count(correlationId, collection, defaultFilter), await this._aggregate(correlationId, collection, queryA), this._initResponseExtract(correlationId));
 			const results = await this._aggregateExtract2(correlationId, collection, queryA, queryA, this._initResponseExtract(correlationId));
 			return this._successResponse(results, correlationId);
 		}

@@ -165,9 +165,14 @@ class RocketsRepository extends AppMongoRepository {
 			if (partIds.length === 0)
 				return this._successResponse(results, correlationId);
 
+			// Only parts owned by the same user, or public ones; the ids come from the
+			// user's own document and could name someone else's private part.
 			const queryB = [ { 
 					$match: {
-						$or: partIds
+						$and: [
+							{ $or: partIds },
+							this._matchOwnerOrPublic(results.ownerId)
+						]
 					}
 				}
 			];
@@ -409,7 +414,6 @@ class RocketsRepository extends AppMongoRepository {
 					'name': 1,
 					'description': 1,
 					'coverUrl': 1,
-					'stages.cp':1 ,
 					'stages.cpMeasurementUnitId': 1,
 					'stages.cp': 1,
 					'stages.cpMetric': 1,
@@ -473,7 +477,7 @@ class RocketsRepository extends AppMongoRepository {
 		}
 	}
 
-	async update(correlationId, userId, rocket) {
+	async update(correlationId, userId, rocket, options) {
 		const session = await this._transactionInit(correlationId, await this._getClient(correlationId));
 		try {
 			await this._transactionStart(correlationId, session);
@@ -481,10 +485,11 @@ class RocketsRepository extends AppMongoRepository {
 			const collection = await this._getCollectionRockets(correlationId);
 			const response = this._initResponse(correlationId);
 
-			rocket.ownerId = userId;
 			rocket.sortName = rocket.name ? rocket.name.replace(' ', '') : null;
 			rocket.searchName = this._createEdgeNGrams(correlationId, rocket.name);
-			await this._update(correlationId, collection, userId, rocket.id, rocket);
+			const responseUpdate = await this._updateOwned(correlationId, collection, userId, rocket, this._protectFlags(options, [ 'promoted' ]));
+			if (this._hasFailed(responseUpdate))
+				return await this._transactionAbort(correlationId, session, 'Unable to update the rocket.');
 			// response.results = rocket;
 
 			// TODO: reorder the stages

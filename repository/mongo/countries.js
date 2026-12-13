@@ -14,25 +14,27 @@ class CountriesRepository extends AppMongoRepository {
 		await super.init(injector);
 
 		this._ownerId = this._config.get('ownerId');
+		this._ownerId = this._ownerId ? this._ownerId.trim() : null;
+		if (String.isNullOrEmpty(this._ownerId))
+			throw Error('Missing ownerId or it is blank.'); 
 	}
 
 	async listing(correlationId, params) {
 		try {
-			const defaultFilter = { $expr: { $ne: [ 'deleted', true ] } };
+			const defaultFilter = { 'deleted': { $ne: true } };
 	
-			const queryF = defaultFilter;
 			const queryA = [ {
 					$match: defaultFilter
 				}
 			];
 			queryA.push({
-				$project: { 
+				$project: {
 					'_id': 0
 				}
 			});
-	
+
 			const collection = await this._getCollectionCountries(correlationId);
-			// const results = await this._aggregateExtract(correlationId, await this._count(correlationId, collection, queryF), await this._aggregate(correlationId, collection, queryA), this._initResponseExtract(correlationId));
+			// const results = await this._aggregateExtract(correlationId, await this._count(correlationId, collection, defaultFilter), await this._aggregate(correlationId, collection, queryA), this._initResponseExtract(correlationId));
 			const results = await this._aggregateExtract2(correlationId, collection, queryA, queryA, this._initResponseExtract(correlationId));
 			return this._successResponse(results, correlationId);
 		}
@@ -65,17 +67,21 @@ class CountriesRepository extends AppMongoRepository {
 
 				if (!temp)
 					item.id = LibraryCommonUtility.generateId();
-				else
+				else {
 					item.id = temp.id;
-		
+					// The downloaded data has no created fields, so keep the saved ones.
+					item.createdTimestamp = item.createdTimestamp ?? temp.createdTimestamp;
+					item.createdUserId = item.createdUserId ?? temp.createdUserId;
+				}
+
 				if (!item.createdTimestamp)
 					item.createdTimestamp = LibraryMomentUtility.getTimestamp();
-				if (!String.isNullOrEmpty(item.createdUserId))
+				if (String.isNullOrEmpty(item.createdUserId))
 					item.createdUserId = this._ownerId;
-					
+
 				response = await this._update(correlationId, collection, this._ownerId, item.id, item);
 				if (this._hasFailed(response))
-					return this._transactionAbort(correlationId, correlationId, session, 'Unable to update the country.');
+					return await this._transactionAbort(correlationId, session, 'Unable to update the country.', null, 'CountriesRepository', 'sync');
 
 				countries.push(item);
 			}
@@ -85,13 +91,13 @@ class CountriesRepository extends AppMongoRepository {
 			let diff = countriesCurrentIds.filter(x => !countriesIds.includes(x));
 			if (diff.length > 0) {
 				for (const id of diff) {
-					country = countriesCurrent.find(l => l.id);
+					country = countriesCurrent.find(l => l.id === id);
 					country.deleted = true;
 					country.deletedUserId = this._ownerId;
 					country.deletedTimestamp = LibraryMomentUtility.getTimestamp();
 					response = await this._update(correlationId, collection, this._ownerId, country.id, country);
 					if (this._hasFailed(response))
-						return await this._transactionAbort(correlationId, session, 'Unable to delete the country.');
+						return await this._transactionAbort(correlationId, session, 'Unable to delete the country.', null, 'CountriesRepository', 'sync');
 				}
 			}
 
@@ -99,7 +105,7 @@ class CountriesRepository extends AppMongoRepository {
 			return this._successResponse(countries, correlationId);
 		}
 		catch (err) {
-			return this._transactionAbort(correlationId, session, null, err);
+			return await this._transactionAbort(correlationId, session, null, err, 'CountriesRepository', 'sync');
 		}
 		finally {
 			await this._transactionEnd(correlationId, session);

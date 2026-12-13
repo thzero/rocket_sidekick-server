@@ -55,11 +55,11 @@ class AppUtilityService extends UtilityService {
 			const validationResponse = this._serviceValidation.check(correlationId, this._serviceValidation.content, body);
 			if (this._hasFailed(validationResponse))
 				return validationResponse;
-			
+			body = this._validated(validationResponse, body);
+
 			await this._contentListingTitlesDescriptions(correlationId);
-	
-			let locale = !String.isNullOrEmpty(body.locale) ? body.locale : this._defaultLocale;
-			return await this._contentListing(correlationId, locale);
+
+			return await this._contentListing(correlationId, this._contentLocale(body.locale));
 		}
 		catch (err) {
 			return this._error('AppUtilityService', 'contentListing', null, err, null, null, correlationId);
@@ -73,9 +73,12 @@ class AppUtilityService extends UtilityService {
 			const validationResponse = this._serviceValidation.check(correlationId, this._serviceValidation.contentMarkup, body);
 			if (this._hasFailed(validationResponse))
 				return validationResponse;
-			
-			let locale = !String.isNullOrEmpty(body.locale) ? body.locale : this._defaultLocale;
-			return await this._contentMarkup(correlationId, body.contentId, locale);
+			body = this._validated(validationResponse, body);
+
+			// Loads the locales the content has, which _contentLocale checks against.
+			await this._contentListingTitlesDescriptions(correlationId);
+
+			return await this._contentMarkup(correlationId, body.contentId, this._contentLocale(body.locale));
 		}
 		catch (err) {
 			return this._error('AppUtilityService', 'contentMarkup', null, err, null, null, correlationId);
@@ -256,12 +259,28 @@ class AppUtilityService extends UtilityService {
 		}
 	}
 
+	// The requested locale if some content is written in it, otherwise the
+	// default. The listing and markup caches are keyed by locale and anyone may
+	// request any locale, so an unknown one must not get its own cache entry:
+	// each would be a full copy of the content, kept until the next reset.
+	_contentLocale(locale) {
+		if (String.isNullOrEmpty(locale))
+			return this._defaultLocale;
+
+		locale = locale.trim().toLowerCase();
+		const locales = this._cacheContentListingLocalesTitlesDescriptions;
+		if (locales && Object.hasOwn(locales, locale))
+			return locale;
+
+		return this._defaultLocale;
+	}
+
 	_contentListingFilter(item, timestamp) {
 		if (!item.enabled)
 			return false;
 		if (item.publishedEffDt && (timestamp < item.publishedEffDt))
 			return false;
-		if (item.publishedEndDt && (timestamp <= item.publishedEndDt))
+		if (item.publishedEndDt && (timestamp > item.publishedEndDt))
 			return false;
 		return true;
 	}

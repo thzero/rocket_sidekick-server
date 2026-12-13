@@ -45,12 +45,12 @@ class SyncRepository extends AppMongoRepository {
 		
 				if (!item.createdTimestamp)
 					item.createdTimestamp = LibraryMomentUtility.getTimestamp();
-				if (!String.isNullOrEmpty(item.createdUserId))
+				if (String.isNullOrEmpty(item.createdUserId))
 					item.createdUserId = this._ownerId;
 					
 				response = await this._update(correlationId, collection, this._ownerId, item.id, item);
 				if (this._hasFailed(response))
-					return this._transactionAbort(correlationId, correlationId, session, 'Unable to update the country.');
+					return await this._transactionAbort(correlationId, session, 'Unable to update the country.');
 
 				countries.push(item);
 			}
@@ -60,7 +60,7 @@ class SyncRepository extends AppMongoRepository {
 			let diff = countriesCurrentIds.filter(x => !countriesIds.includes(x));
 			if (diff.length > 0) {
 				for (const id of diff) {
-					country = countriesCurrent.find(l => l.id);
+					country = countriesCurrent.find(l => l.id === id);
 					country.deleted = true;
 					country.deletedUserId = this._ownerId;
 					country.deletedTimestamp = LibraryMomentUtility.getTimestamp();
@@ -131,7 +131,6 @@ class SyncRepository extends AppMongoRepository {
 			]
 		};
 
-		const queryF = defaultFilter;
 		const queryA = [
 			{
 				$match: defaultFilter
@@ -144,7 +143,7 @@ class SyncRepository extends AppMongoRepository {
 			$project: { '_id': 0 }
 		});
 
-		// response.results = await this._aggregateExtract(correlationId, await this._count(correlationId, collection, queryF), await this._aggregate(correlationId, collection, queryA), this._initResponseExtract(correlationId));
+		// response.results = await this._aggregateExtract(correlationId, await this._count(correlationId, collection, defaultFilter), await this._aggregate(correlationId, collection, queryA), this._initResponseExtract(correlationId));
 		response.results = await this._aggregateExtract2(correlationId, collection, queryA, queryA, this._initResponseExtract(correlationId));
 		return response;
 	}

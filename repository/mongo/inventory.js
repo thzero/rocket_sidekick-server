@@ -97,14 +97,12 @@ class InventoryRepository extends AppMongoRepository {
 								'maxThrustN': 0,
 								'totImpulseNs': 0,
 								'burnTimeS': 0,
-								'certOrg': 0,
 								'data': 0,
 								'dataFiles': 0,
 								'length': 0,
 								'motorId': 0,
 								'totalWeightG': 0,
 								'propWeightG': 0,
-								'updatedOn': 0,
 								'availability': 0
 							}
 						},

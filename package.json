@@ -1,11 +1,11 @@
 {
   "name": "rocket_sidekick_server",
   "type": "module",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "version_major": 0,
   "version_minor": 3,
-  "version_patch": 5,
-  "version_date": "12/12/2026",
+  "version_patch": 6,
+  "version_date": "12/13/2026",
   "description": "An API layer to manage rocket sidekick.",
   "author": "thZero",
   "author_url": "https://www.thzero.com",
@@ -26,18 +26,18 @@
   "scripts": {
     "debug": "set NODE_ENV=dev && SET LOG_LEVEL=debug && nodemon --nolazy --inspect-brk=9229 index.js",
     "start": "node -nolazy --trace-uncaught index.js",
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "lint": "./node_modules/.bin/eslint .",
+    "test": "node --test \"test/*.test.js\"",
+    "lint": "eslint .",
     "id": "library-cli --nano"
   },
   "dependencies": {
     "@thzero/library_common": "^0.19.11",
     "@thzero/library_common_service": "^0.19.10",
     "@thzero/library_server": "^0.19.9",
-    "@thzero/library_server_fastify": "^0.19.14",
+    "@thzero/library_server_fastify": "^0.19.15",
     "@thzero/library_server_firebase": "^0.19.10",
     "@thzero/library_server_logger_pino": "^0.19.9",
-    "@thzero/library_server_repository_mongo": "^0.19.17",
+    "@thzero/library_server_repository_mongo": "^0.19.18",
     "@thzero/library_server_service_rest_axios": "^0.19.10",
     "@thzero/library_server_validation_joi": "^0.19.9",
     "cbor-x": "^1.6.9",
@@ -50,5 +50,8 @@
     "@firebase/util@1.15.3": true,
     "cbor-extract@2.2.2": true,
     "protobufjs@7.6.6": true
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0"
   }
 }

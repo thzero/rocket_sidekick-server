@@ -240,12 +240,11 @@ class JoiValidationService extends GamerJoiValidationService {
 		checklistId: this.checklistId,
 		parentId: this.checklistId,
 		typeId: this._type,
-		description: this._description.allow(null),
+		description: this._description.allow(null).allow(''),
 		altimeterRecoveryTypeId: Joi.string().allow(null),
 		altimeterTypeId: this._type,
 		chuteRelease: Joi.boolean().allow(null),
 		completedDateTime: this._timestamp.allow(null),
-		description: this._description,
 		motorLocationTypeId: this._type,
 		order: this._number.allow(null),
 		trail: Joi.array().items(Joi.string()).allow(null),
@@ -724,28 +723,6 @@ class JoiValidationService extends GamerJoiValidationService {
 		reefedLengthMeasurementUnitsId: this._type.allow(null).allow('')
 	});
 
-	rocketPart = Joi.object({
-		id: this.partId.required(),
-		itemId: this.partId.required(),
-		typeId: this._type.required(),
-		apogeeDelay: Joi.number().allow(null).allow(''),
-		altitude: Joi.number().allow(null).allow(''),
-		altitudeMeasurementUnitId: this._type.allow(null).allow(''),
-		altitudeMeasurementUnitsId: this._type.allow(null).allow(''),
-		altitudeMain: Joi.number().allow(null).allow(''),
-		altitudeMainMeasurementUnitId: this._type.allow(null).allow(''),
-		altitudeMainMeasurementUnitsId: this._type.allow(null).allow(''),
-		ejectionDrogue: Joi.number().allow(null),
-		ejectionDrogueBackup: Joi.number().allow(null),
-		ejectionMain: Joi.number().allow(null),
-		ejectionMainainBackup: Joi.number().allow(null),
-		motorDelay: Joi.number().allow(null).allow(''),
-		reefed: Joi.boolean().allow(null),
-		reefedLength: Joi.number().allow(null).allow(''),
-		reefedLengthMeasurementUnitId: this._type.allow(null).allow(''),
-		reefedLengthMeasurementUnitsId: this._type.allow(null).allow('')
-	});
-	
 	rocketRecovery = Joi.object({
 		name: this._extendedName,
 		type: Joi.string(),

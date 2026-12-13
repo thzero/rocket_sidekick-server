@@ -369,7 +369,9 @@ class LaunchesRepository extends AppMongoRepository {
 								'name': 1,
 								'rocketTypes': 1,
 								'stages': 1
-							},
+							}
+						},
+						{
 							$project: {
 								'stages.chuteProtectors': 0,
 								'stages.chuteReleases': 0,
@@ -642,7 +644,9 @@ class LaunchesRepository extends AppMongoRepository {
 								'name': 1,
 								'rocketTypes': 1,
 								'stages': 1
-							},
+							}
+						},
+						{
 							$project: {
 								'stages.chuteProtectors': 0,
 								'stages.chuteReleases': 0,
@@ -674,7 +678,9 @@ class LaunchesRepository extends AppMongoRepository {
 								// 'stages.index': 1,
 								// 'stages.motors': 1,
 								// 'stages.name': 1
-							},
+							}
+						},
+						{
 							$project: {
 								'stages.chuteProtectors': 0,
 								'stages.chuteReleases': 0,
@@ -877,7 +883,9 @@ class LaunchesRepository extends AppMongoRepository {
 								'searchName': 1,
 								'sortName': 1,
 								'stages': 1
-							},
+							}
+						},
+						{
 							$project: {
 								'stages.chuteProtectors': 0,
 								'stages.chuteReleases': 0,
@@ -909,7 +917,9 @@ class LaunchesRepository extends AppMongoRepository {
 								// 'stages.index': 1,
 								// 'stages.motors': 1,
 								// 'stages.name': 1
-							},
+							}
+						},
+						{
 							$project: {
 								'stages.chuteProtectors': 0,
 								'stages.chuteReleases': 0,

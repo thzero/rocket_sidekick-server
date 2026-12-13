@@ -2,9 +2,6 @@ import AppConstants from '../constants.js';
 import AppSharedConstants from 'rocket_sidekick_common/constants.js';
 import LibraryServerConstants from '@thzero/library_server/constants.js';
 
-import AppUtility from '../utility/app.js';
-import LibraryCommonUtility from '@thzero/library_common/utility/index.js';
-
 import BaseUserService from '@thzero/library_server/service/baseUser.js';
 
 import UserData from 'rocket_sidekick_common/data/user.js';

@@ -414,7 +414,6 @@ class RocketsRepository extends AppMongoRepository {
 					'name': 1,
 					'description': 1,
 					'coverUrl': 1,
-					'stages.cp':1 ,
 					'stages.cpMeasurementUnitId': 1,
 					'stages.cp': 1,
 					'stages.cpMetric': 1,

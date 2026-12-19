@@ -1,0 +1,82 @@
+name: Dependencies promote
+
+# When Test passes on the pull request opened by the Dependencies workflow, this
+# merges it into dev and opens a pull request from dev into master. Merging that
+# one deploys to production, so it is left for a person to do.
+on:
+  workflow_run:
+    workflows: [ Test ]
+    types: [ completed ]
+    branches: [ dependencies/minor ]
+
+concurrency:
+  group: ${{ github.workflow }}
+
+permissions: {}
+
+jobs:
+  promote:
+    name: Merge into dev and open the pull request into master
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_branch == 'dependencies/minor' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      # Uses ACCESS_TOKEN because the default token may not open pull requests
+      # here, and its merges and pull requests would not start the Test workflow.
+      - name: Merge into dev and open the pull request into master
+        id: promote
+        uses: actions/github-script@v9
+        with:
+          github-token: ${{ secrets.ACCESS_TOKEN }}
+          script: |
+            const { owner, repo } = context.repo;
+            const run = context.payload.workflow_run;
+            const find = async (head, base) => (await github.rest.pulls.list({
+              owner, repo, state: 'open', head: `${owner}:${head}`, base,
+            })).data[0];
+
+            const update = await find(run.head_branch, 'dev');
+            if (!update || update.head.sha !== run.head_sha) {
+              core.notice('The tested commit is no longer the head of an open pull request.', { title: 'Nothing to do' });
+              return;
+            }
+
+            // Giving the sha makes GitHub refuse if the branch moved after the test.
+            await github.rest.pulls.merge({
+              owner, repo, pull_number: update.number, sha: run.head_sha, merge_method: 'merge',
+            });
+            core.info(`Merged ${update.html_url}`);
+            await github.rest.git.deleteRef({ owner, repo, ref: `heads/${run.head_branch}` });
+
+            let release = await find('dev', 'master');
+            if (!release) {
+              ({ data: release } = await github.rest.pulls.create({
+                owner, repo, head: 'dev', base: 'master', title: 'Dependency updates',
+                body: `Includes the dependency updates from #${update.number}, along with anything else on dev that is not on master yet.\n\nMerging this deploys to production.`,
+              }));
+            }
+            core.notice(`Merge this pull request to deploy: ${release.html_url}`, { title: 'Ready to deploy' });
+            await core.summary.addRaw(`## Ready to deploy\n\nMerged into dev: ${update.html_url}\n\nMerge this pull request to deploy: ${release.html_url}\n`).write();
+            core.setOutput('release', release.number);
+            core.setOutput('update', update.number);
+
+      # Uses the default token, because GitHub does not notify people about
+      # their own activity.
+      - name: Notify
+        if: steps.promote.outputs.release
+        uses: actions/github-script@v9
+        env:
+          RELEASE: ${{ steps.promote.outputs.release }}
+          UPDATE: ${{ steps.promote.outputs.update }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            await github.rest.issues.createComment({
+              owner, repo, issue_number: Number(process.env.RELEASE),
+              body: `@${owner} the dependency updates in #${process.env.UPDATE} passed and were merged into dev. Once the checks here pass, merge this pull request to deploy.`,
+            });

@@ -1,0 +1,228 @@
+name: Dependencies
+
+# Checks dependencies with npm-check-updates (ncu).
+#   minor and patch updates: applied, and proposed in a pull request into dev,
+#                            which Dependencies promote merges once Test passes
+#   major updates:           listed in an issue that notifies the repository owner
+on:
+  schedule:
+    # Mondays at 13:00 UTC. GitHub only runs schedules from the default branch.
+    - cron: '0 13 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+
+permissions:
+  contents: read
+
+env:
+  BASE: dev
+  NCU: npm-check-updates@23
+
+# Naming bash turns on pipefail, so a failure inside a pipe fails the step.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  minor:
+    name: Minor and patch updates
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: dependencies/minor
+      # The default token may not open pull requests in this repository, and one
+      # it opened would not start the Test workflow.
+      GH_TOKEN: ${{ secrets.ACCESS_TOKEN }}
+    steps:
+      - name: Check for ACCESS_TOKEN
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error title=Missing secret::ACCESS_TOKEN is not set for this repository."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BASE }}
+          token: ${{ secrets.ACCESS_TOKEN }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # The lock file is all that is needed here. Test does the real install.
+      - name: Update package.json and package-lock.json
+        run: |
+          npx --yes "$NCU" --upgrade --target minor
+          if ! git diff --quiet -- package.json; then
+            npm install --package-lock-only --ignore-scripts
+          fi
+
+      - name: List the updates
+        run: |
+          git show HEAD:package.json > "$RUNNER_TEMP/before.json"
+          node -e '
+            const fs = require("fs");
+            const read = (file) => {
+              const json = JSON.parse(fs.readFileSync(file, "utf8"));
+              return { ...json.optionalDependencies, ...json.devDependencies, ...json.dependencies };
+            };
+            const before = read(process.argv[1]);
+            const after = read("package.json");
+            const names = Object.keys(after).filter((name) => after[name] !== before[name]).sort();
+            const rows = names.map((name) => `| ${name} | \`${before[name]}\` | \`${after[name]}\` |`);
+            fs.writeFileSync(process.argv[2], ["| Package | Current | New |", "| --- | --- | --- |", ...rows, ""].join("\n"));
+            fs.appendFileSync(process.env.GITHUB_ENV, `COUNT=${names.length}\n`);
+          ' "$RUNNER_TEMP/before.json" "$RUNNER_TEMP/updates.md"
+
+      - name: Open or update the pull request
+        run: |
+          # Shows the result at the top of the run page: report <title> <text> [file]
+          report() {
+            echo "::notice title=$1::$2"
+            { echo "## $1"; echo; echo "$2"; echo; if [ -n "${3:-}" ]; then cat "$3"; fi; } >> "$GITHUB_STEP_SUMMARY"
+          }
+
+          title="Minor dependency updates ($COUNT)"
+          pulls="repos/$GITHUB_REPOSITORY/pulls"
+          number=$(gh api "$pulls?state=open&base=$BASE&head=$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq '.[0].number // empty')
+          exists=$(git ls-remote --heads origin "$BRANCH")
+
+          if git diff --quiet -- package.json; then
+            report "No minor or patch updates" "Nothing to do."
+            # Deleting the branch also closes a pull request that is now out of date.
+            if [ -n "$exists" ]; then git push origin --delete "$BRANCH"; fi
+            exit 0
+          fi
+
+          if [ -n "$number" ] && [ -n "$exists" ]; then
+            git fetch --depth=1 origin "$BRANCH"
+            if git diff --quiet FETCH_HEAD -- package.json package-lock.json; then
+              report "$title" "Already in an open pull request: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$number" "$RUNNER_TEMP/updates.md"
+              exit 0
+            fi
+          fi
+
+          {
+            echo "Minor and patch dependency updates found by npm-check-updates."
+            echo
+            cat "$RUNNER_TEMP/updates.md"
+            echo
+            echo "The branch is replaced when newer updates are found, so commits added to it by hand can be lost."
+          } > "$RUNNER_TEMP/body.md"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git commit -m "dependency updates" -- package.json package-lock.json
+          git push --force origin "$BRANCH"
+
+          if [ -n "$number" ]; then
+            url=$(gh api -X PATCH "$pulls/$number" -f title="$title" -F body=@"$RUNNER_TEMP/body.md" --jq .html_url)
+            report "$title" "Updated the pull request: $url" "$RUNNER_TEMP/updates.md"
+          else
+            url=$(gh api -X POST "$pulls" -f title="$title" -f head="$BRANCH" -f base="$BASE" \
+              -F body=@"$RUNNER_TEMP/body.md" --jq .html_url)
+            report "$title" "Opened a pull request: $url" "$RUNNER_TEMP/updates.md"
+          fi
+
+  major:
+    name: Major updates
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BASE }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Find the latest versions
+        run: npx --yes "$NCU" --target latest --jsonUpgraded > "$RUNNER_TEMP/latest.json"
+
+      # This has to use the default token. GitHub does not notify people about
+      # their own activity, so an issue opened with ACCESS_TOKEN would be silent.
+      - name: Open or update the issue
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('fs');
+            const { owner, repo } = context.repo;
+            const label = 'major-dependencies';
+
+            const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            const latest = JSON.parse(fs.readFileSync(`${process.env.RUNNER_TEMP}/latest.json`, 'utf8'));
+            const current = { ...manifest.optionalDependencies, ...manifest.devDependencies, ...manifest.dependencies };
+            const major = (range) => Number(/\d+/.exec(range ?? '')?.[0]);
+            const updates = Object.keys(latest).sort()
+              .filter((name) => major(latest[name]) > major(current[name]));
+
+            const table = [
+              '| Package | Current | Latest |',
+              '| --- | --- | --- |',
+              ...updates.map((name) =>
+                `| [${name}](https://www.npmjs.com/package/${name}) | \`${current[name]}\` | \`${latest[name]}\` |`),
+            ].join('\n');
+
+            // Shows the result at the top of the run page.
+            const report = async (title, text, details = '') => {
+              core.notice(text, { title });
+              await core.summary.addRaw(`## ${title}\n\n${text}\n\n${details}\n`).write();
+            };
+            const title = `Major dependency updates (${updates.length})`;
+
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner, repo, labels: label, state: 'all', sort: 'created', direction: 'desc', per_page: 1,
+            });
+            const last = issues[0];
+            const open = last?.state === 'open';
+
+            if (updates.length === 0) {
+              await report('No major updates', 'Nothing to do.');
+              if (open) {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: last.number, body: 'There are no major updates left.',
+                });
+                await github.rest.issues.update({ owner, repo, issue_number: last.number, state: 'closed' });
+              }
+              return;
+            }
+
+            // Identifies the set of updates by major version, so that a later
+            // release within the same major version does not notify again.
+            const marker = `<!-- major: ${updates.map((name) => `${name}@${major(latest[name])}`).join(' ')} -->`;
+            const body = [
+              `@${owner} these dependencies have a new major version, which may include breaking changes:`,
+              '',
+              table,
+              '',
+              'To update one: `npx npm-check-updates --upgrade <package>`, then `npm install`.',
+              '',
+              'Close this issue to ignore these updates. A new one is opened when the list changes.',
+              '',
+              marker,
+            ].join('\n');
+
+            const same = last?.body?.includes(marker);
+            if (open) {
+              await github.rest.issues.update({ owner, repo, issue_number: last.number, body });
+              if (!same) {
+                // Editing an issue does not notify anyone. A comment does.
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: last.number, body: `@${owner} the list of major updates has changed.`,
+                });
+              }
+              await report(title, `${same ? 'Already in an open issue' : 'Updated the issue'}: ${last.html_url}`, table);
+            } else if (same) {
+              await report(title, `Dismissed earlier by closing the issue: ${last.html_url}`, table);
+            } else {
+              const { data: issue } = await github.rest.issues.create({
+                owner, repo, title: 'Major dependency updates available', body, labels: [label], assignees: [owner],
+              });
+              await report(title, `Opened an issue: ${issue.html_url}`, table);
+            }
